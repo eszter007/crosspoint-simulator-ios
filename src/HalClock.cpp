@@ -155,7 +155,7 @@ bool HalClock::formatDate(char *buf, size_t bufSize,
 }
 
 // The host clock is the network time: a sync succeeds on every board, RTC or not.
-bool HalClock::syncFromNTP() { return true; }
+bool HalClock::syncFromNTP(bool (*)(void*), void*) { return true; }
 
 bool HalClock::systemTimeValid() {
   // The device compares against the firmware build date to tell "RTC never set"

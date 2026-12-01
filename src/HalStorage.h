@@ -63,6 +63,7 @@ public:
   bool remove(const char *path);
   bool rename(const char *oldPath, const char *newPath);
   bool replaceFile(const char *tmpPath, const char *path);
+  bool recoverWrittenFile(const char *path);
   bool rmdir(const char *path);
 
   bool openFileForRead(const char *moduleName, const char *path, HalFile &file);

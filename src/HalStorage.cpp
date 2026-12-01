@@ -645,3 +645,11 @@ bool HalStorage::sdUsedBytes(uint64_t& usedBytes) {
 
   return true;
 }
+
+bool HalStorage::recoverWrittenFile(const char *path) {
+  if (!path) return false;
+  const std::string backup = std::string(path) + ".bak";
+  if (!exists(backup.c_str())) return true;
+  if (exists(path)) remove(path);
+  return rename(backup.c_str(), path);
+}

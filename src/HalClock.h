@@ -26,7 +26,7 @@ class HalClock {
                   bool use12Hour = false) const;
   bool formatDate(char* buf, size_t bufSize,
                   uint8_t utcOffsetQuarterHoursBiased = 48) const;
-  bool syncFromNTP();
+  bool syncFromNTP(bool (*shouldAbort)(void*) = nullptr, void* ctx = nullptr);
 
   // The firmware sets a POSIX TZ rule the newlib localtime_r then honours. The
   // host has the same mechanism, so apply it for real rather than stubbing it:

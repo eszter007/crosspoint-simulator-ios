@@ -386,6 +386,7 @@ inline bool isPaperMono() { return ACTIVE.board == Board::PaperMono; }
 inline bool isMetalioEInk4() { return ACTIVE.board == Board::MetalioEInk4; }
 inline bool isEegoA4() { return ACTIVE.board == Board::EegoA4; }
 inline bool isPicco() { return ACTIVE.board == Board::Picco; }
+inline bool isOnePage() { return false; }
 inline bool hasTouch() {
   return isX4Pro() || isSticky() || isPaperMono() || isMetalioEInk4() ||
          isEegoA4() || isPicco();

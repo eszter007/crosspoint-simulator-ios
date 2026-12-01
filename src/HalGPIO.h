@@ -103,6 +103,7 @@ public:
   bool wasTouchReleasedAt(float &nx, float &ny) const;
   bool isTouchTapCandidate(float &nx, float &ny, unsigned long &heldMs) const;
   bool isTouchHeldAt(float &nx, float &ny) const;
+  bool injectTouch(float, float, uint16_t = 0) { return false; }
   bool wasTouchLongPress(float &nx, float &ny) const;
   void suppressTouchContact();
   unsigned long lastTouchHeldMs() const;

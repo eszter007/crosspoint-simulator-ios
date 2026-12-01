@@ -11,6 +11,7 @@
 // firmware happens to use, so the low-memory paths stay testable here.
 class HalMemory {
 public:
+  static bool hasPsram() { return false; }
   struct HeapStats {
     size_t freeBytes;
     size_t totalBytes;
