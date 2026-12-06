@@ -1,5 +1,11 @@
 #include "HalStorage.h"
+// .matcha containers exist only in matcha-reader; upstream CrossPoint builds without them.
+#if __has_include(<MatchaContainer.h>)
 #include <MatchaContainer.h>
+#define SIM_HAS_MATCHA_CONTAINER 1
+#else
+#define SIM_HAS_MATCHA_CONTAINER 0
+#endif
 
 #include "SimulatorStorageRoot.h"
 
@@ -426,12 +432,14 @@ bool readContainerAt(void *ctx, const uint32_t offset, void *buf, const size_t n
 } // namespace
 
 bool HalStorage::exists(const char *path) {
+#if SIM_HAS_MATCHA_CONTAINER
   std::string container, entry;
   if (matcha::splitPath(path, container, entry)) {
     HalFile file;
     matcha::Entry found;
     return openFileForRead("HAL", container, file) && matcha::findEntry(readContainerAt, &file, entry, found);
   }
+#endif
   std::string full = resolveStoragePath(path);
   if (full.empty()) {
     return false;
@@ -556,6 +564,7 @@ bool HalStorage::ensureDirectoryExists(const char *path) { return mkdir(path); }
 
 bool HalStorage::openFileForRead(const char *moduleName, const char *path,
                                  HalFile &file) {
+#if SIM_HAS_MATCHA_CONTAINER
   std::string container, entry;
   if (matcha::splitPath(path, container, entry)) {
     matcha::Entry found;
@@ -567,6 +576,7 @@ bool HalStorage::openFileForRead(const char *moduleName, const char *path,
     }
     return true;
   }
+#endif
   file = open(path, O_RDONLY);
   return file.isOpen();
 }
