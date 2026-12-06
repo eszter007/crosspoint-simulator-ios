@@ -26,6 +26,10 @@ public:
     for (char &c : s)
       c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
   }
+  void toUpperCase() {
+    for (char &c : s)
+      c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+  }
 
   String &operator=(const char *str) {
     s = str ? str : "";
@@ -117,7 +121,6 @@ public:
     replace(find.s.c_str(), replaceWith.s.c_str());
   }
   bool isEmpty() const { return s.empty(); }
-  void toUpperCase() { for (auto &c : s) c = static_cast<char>(toupper(static_cast<unsigned char>(c))); }
   void remove(unsigned int index, unsigned int count) { if (index < s.size()) s.erase(index, count); }
   size_t length() const { return s.length(); }
   void remove(size_t index) {

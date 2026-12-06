@@ -4,6 +4,12 @@
 #include <cstdint>
 #include <cstring>
 
+#ifdef __APPLE__
+#include <CommonCrypto/CommonDigest.h>
+#else
+#include <openssl/sha.h>
+#endif
+
 struct mbedtls_sha256_context {
   uint8_t digest[32] = {};
 };
@@ -36,11 +42,14 @@ inline int mbedtls_sha256_finish(mbedtls_sha256_context *ctx, unsigned char outp
 
 inline void mbedtls_sha256_free(mbedtls_sha256_context *) {}
 
-// One-shot form. Like the context functions above, a stand-in, not real SHA-256.
+// One-shot digest (firmware BookmarkUtil::syncId). Uses the host's real
+// SHA-256 so sync IDs match the ones a device computes for the same input.
 inline int mbedtls_sha256(const unsigned char *input, size_t ilen, unsigned char output[32], int is224) {
-  mbedtls_sha256_context ctx;
-  mbedtls_sha256_init(&ctx);
-  mbedtls_sha256_starts(&ctx, is224);
-  mbedtls_sha256_update(&ctx, input, ilen);
-  return mbedtls_sha256_finish(&ctx, output);
+  if (is224 != 0 || !output || (!input && ilen != 0)) return -1;
+#ifdef __APPLE__
+  CC_SHA256(input, static_cast<CC_LONG>(ilen), output);
+#else
+  SHA256(input, ilen, output);
+#endif
+  return 0;
 }

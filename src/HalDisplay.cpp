@@ -10,6 +10,8 @@
 
 #include <array>
 #include <atomic>
+#include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -24,7 +26,27 @@ static SDL_Texture *texture = nullptr;
 // Render the simulator at full panel size. The previous 0.5x window was too
 // small. With 1:1 pixel mapping, the simulator can be used for testing fine
 // details.
-static constexpr int SIMULATOR_WINDOW_SCALE = 1;
+// CROSSPOINT_SIM_WINDOW_SCALE (e.g. 1.5, 2) enlarges only the OS window; the
+// logical size stays at panel pixels, so rendering, touch and screenshots are
+// unaffected. Invalid or out-of-range values fall back to 1.
+static float windowScale() {
+  static const float scale = [] {
+    const char *value = std::getenv("CROSSPOINT_SIM_WINDOW_SCALE");
+    if (!value || *value == '\0')
+      return 1.0f;
+
+    char *end = nullptr;
+    const float parsed = std::strtof(value, &end);
+    if (*end != '\0' || !(parsed >= 0.25f && parsed <= 8.0f))
+      return 1.0f;
+
+    return parsed;
+  }();
+  return scale;
+}
+static int scaledSize(int logical) {
+  return std::max(1, static_cast<int>(logical * windowScale() + 0.5f));
+}
 
 // Pixel buffer written by the render task, read by the main thread for
 // SDL_RenderPresent. On macOS, SDL calls must happen on the main thread.
@@ -298,16 +320,36 @@ static void getLogicalWindowSize(GfxRenderer::Orientation orientation,
                                  int *width, int *height) {
   const bool isPortrait = isPortraitOrientation(orientation);
   *width =
-      (isPortrait ? HalDisplay::DISPLAY_HEIGHT : HalDisplay::DISPLAY_WIDTH) *
-      SIMULATOR_WINDOW_SCALE;
+      isPortrait ? HalDisplay::DISPLAY_HEIGHT : HalDisplay::DISPLAY_WIDTH;
   *height =
-      (isPortrait ? HalDisplay::DISPLAY_WIDTH : HalDisplay::DISPLAY_HEIGHT) *
-      SIMULATOR_WINDOW_SCALE;
+      isPortrait ? HalDisplay::DISPLAY_WIDTH : HalDisplay::DISPLAY_HEIGHT;
   // The on-screen key strip lives below the panel, in the same logical space.
   // The panel keeps its own coordinates unchanged -- every dst rect below is
   // computed from DISPLAY_WIDTH/HEIGHT, not from the window -- so nothing in
   // the panel path has to know the window grew.
   *height += SimulatorOnScreenControls::stripHeight();
+}
+
+// Optional on-screen window placement: CROSSPOINT_SIM_WINDOW_POS="x,y" places
+// the window (default: the system picks); its size follows
+// CROSSPOINT_SIM_WINDOW_SCALE (see windowScale()).
+
+// CROSSPOINT_SIM_WINDOW_BORDERLESS=1 opens the window without a frame or title bar.
+static bool windowBorderless() {
+  const char *value = std::getenv("CROSSPOINT_SIM_WINDOW_BORDERLESS");
+  return value && value[0] == '1';
+}
+
+static void windowPosition(int *x, int *y) {
+  *x = SDL_WINDOWPOS_UNDEFINED;
+  *y = SDL_WINDOWPOS_UNDEFINED;
+  const char *value = std::getenv("CROSSPOINT_SIM_WINDOW_POS");
+  int px = 0;
+  int py = 0;
+  if (value && std::sscanf(value, "%d,%d", &px, &py) == 2) {
+    *x = px;
+    *y = py;
+  }
 }
 
 static void applyWindowGeometryIfNeeded(GfxRenderer::Orientation orientation) {
@@ -323,7 +365,7 @@ static void applyWindowGeometryIfNeeded(GfxRenderer::Orientation orientation) {
 #if !defined(SIMULATOR_IOS)
   // On iOS the window is the whole screen and must not be resized to the
   // panel's logical size; only the logical space follows the orientation.
-  SDL_SetWindowSize(window, winW, winH);
+  SDL_SetWindowSize(window, scaledSize(winW), scaledSize(winH));
 #endif
   SDL_RenderSetLogicalSize(sdl_renderer, winW, winH);
   currentWindowWidth = winW;
@@ -351,6 +393,8 @@ const char* HalDisplay::controllerName() const {
       return "UC8179";
     case BoardConfig::DisplayController::UC8279:
       return "UC8279";
+    case BoardConfig::DisplayController::Epdiy:
+      return "EPDiy";
     case BoardConfig::DisplayController::SSD1677:
     default:
       return "SSD1677";
@@ -364,6 +408,9 @@ static constexpr const char *WINDOW_TITLE = "Simulator - EEGO A4 (UC8279C)";
 #elif defined(SIMULATOR_DEVICE_METALIO_EINK4)
 static constexpr const char *WINDOW_TITLE =
     "Simulator - Metalio E-Ink 4 (SSD1677)";
+#elif defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS)
+static constexpr const char *WINDOW_TITLE =
+    "Simulator - Metalio E-Ink 4 Plus (EPDiy)";
 #elif defined(SIMULATOR_DEVICE_PAPERMONO)
 static constexpr const char *WINDOW_TITLE =
     "Simulator - M5Stack PaperMono (SSD1677)";
@@ -390,6 +437,12 @@ static constexpr const char *WINDOW_TITLE =
 #undef SIMULATOR_CONTROLLER_TITLE
 
 void HalDisplay::begin() {
+#ifdef SDL_HINT_WINDOWS_DPI_AWARENESS
+  // Windows scales a DPI-unaware window by the display scale (300 % on a 4K
+  // screen turns 480x800 into 1440x2400). Declaring awareness keeps the window
+  // at panel pixels.
+  SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
+#endif
   if (SDL_Init(SDL_INIT_VIDEO) < 0) {
     std::cerr << "SDL could not initialize! SDL_Error: " << SDL_GetError()
               << std::endl;
@@ -403,7 +456,11 @@ void HalDisplay::begin() {
 
   // SDL_WINDOW_ALLOW_HIGHDPI lets the renderer use full Retina/HiDPI pixels on
   // macOS so we get crisp 1:1 rendering instead of a blurry upscale.
-  Uint32 windowFlags = SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI;
+  Uint32 windowFlags = SDL_WINDOW_SHOWN | SDL_WINDOW_ALLOW_HIGHDPI |
+                       (windowBorderless() ? SDL_WINDOW_BORDERLESS : 0);
+  int winX = 0;
+  int winY = 0;
+  windowPosition(&winX, &winY);
 #if defined(SIMULATOR_IOS)
   // Fill the screen. SDL_RenderSetLogicalSize below keeps the panel's own
   // coordinate space and letterboxes it into whatever the device gives us, so
@@ -414,9 +471,11 @@ void HalDisplay::begin() {
     winW = mode.w;
     winH = mode.h;
   }
+  window = SDL_CreateWindow(WINDOW_TITLE, winX, winY, winW, winH, windowFlags);
+#else
+  window = SDL_CreateWindow(WINDOW_TITLE, winX, winY, scaledSize(winW),
+                            scaledSize(winH), windowFlags);
 #endif
-  window = SDL_CreateWindow(WINDOW_TITLE, SDL_WINDOWPOS_UNDEFINED,
-                            SDL_WINDOWPOS_UNDEFINED, winW, winH, windowFlags);
   sdl_renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
   simPlatformAttachWindow(window);
   simPlatformInstallControls();

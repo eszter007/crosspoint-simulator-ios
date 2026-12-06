@@ -167,12 +167,17 @@ struct SyntheticEvent {
   bool handled = false;
   // Each WAIT starts a new segment; atMs counts from the segment start.
   size_t segment = 0;
-  std::string text; // WAIT pattern or SHOT path
-  std::regex pattern;
+  std::string text{}; // WAIT pattern or SHOT path
+  std::regex pattern{};
   unsigned long waitingSinceMs = 0;
+  unsigned long swipeDurationMs = 0;
+  float swipeEndNx = 0.0f;
+  float swipeEndNy = 0.0f;
 };
 
 std::vector<SyntheticEvent> syntheticEvents;
+// The event list stays in place once initialized.
+const SyntheticEvent *activeSwipe = nullptr;
 bool syntheticEventsInitialized = false;
 // millis() when each script segment started; segment 0 starts at boot.
 std::vector<long> segmentStartMs;
@@ -224,10 +229,25 @@ bool fingerToLogicalNormalized(const SDL_TouchFingerEvent &finger,
   return inside || !requireInside;
 }
 
+bool isPortraitOrientation() {
+  const auto o = renderer.getOrientation();
+  return o == GfxRenderer::Portrait || o == GfxRenderer::PortraitInverted;
+}
+
+int orientedPanelWidth() {
+  return isPortraitOrientation() ? HalDisplay::DISPLAY_HEIGHT
+                                 : HalDisplay::DISPLAY_WIDTH;
+}
+
+int orientedPanelHeight() {
+  return isPortraitOrientation() ? HalDisplay::DISPLAY_WIDTH
+                                 : HalDisplay::DISPLAY_HEIGHT;
+}
+
 void logicalToPanelNormalized(float logicalNx, float logicalNy, float &panelNx,
                               float &panelNy) {
-  const int logicalWidth = renderer.getScreenWidth();
-  const int logicalHeight = renderer.getScreenHeight();
+  const int logicalWidth = orientedPanelWidth();
+  const int logicalHeight = orientedPanelHeight();
   const int lx = static_cast<int>(clamp01(logicalNx) *
                                   static_cast<float>(logicalWidth - 1));
   const int ly = static_cast<int>(clamp01(logicalNy) *
@@ -280,6 +300,7 @@ void updateTouchMovement(float panelNx, float panelNy) {
 void beginTouch(float logicalNx, float logicalNy, unsigned long atMs) {
   if (!BoardConfig::hasTouch())
     return;
+  activeSwipe = nullptr;
   float panelNx = 0.0f;
   float panelNy = 0.0f;
   logicalToPanelNormalized(logicalNx, logicalNy, panelNx, panelNy);
@@ -308,6 +329,7 @@ void moveTouch(float logicalNx, float logicalNy) {
 }
 
 void endTouch(float logicalNx, float logicalNy, unsigned long atMs) {
+  activeSwipe = nullptr;
   if (!touchState.down)
     return;
   moveTouch(logicalNx, logicalNy);
@@ -378,8 +400,8 @@ bool parseTouchSpec(const std::string &detail, float &x1, float &y1, float &x2,
       return value;
     return clamp01(value / static_cast<float>(std::max(1, extent - 1)));
   };
-  const int logicalWidth = renderer.getScreenWidth();
-  const int logicalHeight = renderer.getScreenHeight();
+  const int logicalWidth = orientedPanelWidth();
+  const int logicalHeight = orientedPanelHeight();
   x1 = normalize(x1, logicalWidth);
   y1 = normalize(y1, logicalHeight);
   x2 = normalize(x2, logicalWidth);
@@ -406,7 +428,7 @@ bool buttonAvailable(int button) {
   if (BoardConfig::isEegoA4())
     return button == HalGPIO::BTN_POWER || button == HalGPIO::BTN_UP ||
            button == HalGPIO::BTN_DOWN;
-  if (!BoardConfig::isMetalioEInk4())
+  if (!BoardConfig::isMetalioEInk4() && !BoardConfig::isMetalioEInk4Plus())
     return true;
   // BOOT/POWER and the expander/cover page keys are the only button inputs.
   return button == HalGPIO::BTN_CONFIRM || button == HalGPIO::BTN_POWER ||
@@ -414,7 +436,8 @@ bool buttonAvailable(int button) {
 }
 
 void beginCoverButton(int button) {
-  if (!BoardConfig::isMetalioEInk4() || coverButtonDown[button])
+  if ((!BoardConfig::isMetalioEInk4() && !BoardConfig::isMetalioEInk4Plus()) ||
+      coverButtonDown[button])
     return;
   coverButtonDown[button] = true;
   capacitivePagePressedThisFrame = true;
@@ -542,20 +565,14 @@ void initializeSyntheticEvents() {
         const bool swipe = key == "SWIPE";
         if (parseTouchSpec(item.substr(secondColon + 1), x1, y1, x2, y2,
                            duration, swipe)) {
-          syntheticEvents.push_back(
-              {atMs, SyntheticAction::TouchDown, -1, x1, y1});
-          // A swipe samples the finger along the way, as a real drag does, so
-          // held-position consumers (selection handles) follow it before the
-          // release lands.
+          SyntheticEvent touchDown{atMs, SyntheticAction::TouchDown, -1, x1,
+                                   y1};
           if (swipe) {
-            constexpr int kSamples = 12;
-            for (int i = 1; i < kSamples; ++i) {
-              const float t = static_cast<float>(i) / kSamples;
-              syntheticEvents.push_back(
-                  {atMs + duration * i / kSamples, SyntheticAction::TouchMove,
-                   -1, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t});
-            }
+            touchDown.swipeDurationMs = duration;
+            touchDown.swipeEndNx = x2;
+            touchDown.swipeEndNy = y2;
           }
+          syntheticEvents.push_back(std::move(touchDown));
           syntheticEvents.push_back(
               {atMs + duration, SyntheticAction::TouchUp, -1, x2, y2});
         }
@@ -718,6 +735,8 @@ void processSyntheticEvents() {
       break;
     case SyntheticAction::TouchDown:
       beginTouch(event.logicalNx, event.logicalNy, SDL_GetTicks());
+      if (touchState.down && event.swipeDurationMs > 0)
+        activeSwipe = &event;
       break;
     case SyntheticAction::TouchMove:
       moveTouch(event.logicalNx, event.logicalNy);
@@ -749,6 +768,15 @@ void processSyntheticEvents() {
     case SyntheticAction::Wait:
       break;
     }
+  }
+  if (activeSwipe) {
+    const auto &swipe = *activeSwipe;
+    const auto startedAt =
+        static_cast<unsigned long>(segmentStartMs[swipe.segment]) + swipe.atMs;
+    const float progress = static_cast<float>(now - startedAt) /
+                           static_cast<float>(swipe.swipeDurationMs);
+    moveTouch(std::lerp(swipe.logicalNx, swipe.swipeEndNx, progress),
+              std::lerp(swipe.logicalNy, swipe.swipeEndNy, progress));
   }
 }
 
@@ -811,6 +839,7 @@ static void clearButtonState() {
   liveTouchEvents.clear();
   touchEventProcessedFrame = ~0UL;
   activeFinger = false;
+  activeSwipe = nullptr;
   homeKeyDown = false;
   homeKeyPressedThisFrame = false;
   homeKeyTappedThisFrame = false;
@@ -837,6 +866,9 @@ void HalGPIO::begin() {
 #elif defined(SIMULATOR_DEVICE_METALIO_EINK4)
   _deviceType = DeviceType::X4;
   BoardConfig::selectDevice(BoardConfig::Board::MetalioEInk4);
+#elif defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS)
+  _deviceType = DeviceType::X4;
+  BoardConfig::selectDevice(BoardConfig::Board::MetalioEInk4Plus);
 #elif defined(SIMULATOR_DEVICE_PAPERMONO)
   _deviceType = DeviceType::X4;
   BoardConfig::selectDevice(BoardConfig::Board::PaperMono);
@@ -1054,20 +1086,20 @@ void HalGPIO::update() {
       }
       const float logicalNx =
           static_cast<float>(e.button.x) /
-          std::max(1, static_cast<int>(renderer.getScreenWidth()) - 1);
+          std::max(1, orientedPanelWidth() - 1);
       const float logicalNy =
           static_cast<float>(e.button.y) /
-          std::max(1, static_cast<int>(renderer.getScreenHeight()) - 1);
+          std::max(1, orientedPanelHeight() - 1);
       beginTouch(logicalNx, logicalNy, SDL_GetTicks());
     } else if (e.type == SDL_MOUSEMOTION &&
                e.motion.which != SDL_TOUCH_MOUSEID &&
                !SimulatorOnScreenControls::capturing() && touchState.down) {
       const float logicalNx =
           static_cast<float>(e.motion.x) /
-          std::max(1, static_cast<int>(renderer.getScreenWidth()) - 1);
+          std::max(1, orientedPanelWidth() - 1);
       const float logicalNy =
           static_cast<float>(e.motion.y) /
-          std::max(1, static_cast<int>(renderer.getScreenHeight()) - 1);
+          std::max(1, orientedPanelHeight() - 1);
       moveTouch(logicalNx, logicalNy);
     } else if (e.type == SDL_MOUSEBUTTONUP &&
                e.button.which != SDL_TOUCH_MOUSEID &&
@@ -1077,10 +1109,10 @@ void HalGPIO::update() {
       }
       const float logicalNx =
           static_cast<float>(e.button.x) /
-          std::max(1, static_cast<int>(renderer.getScreenWidth()) - 1);
+          std::max(1, orientedPanelWidth() - 1);
       const float logicalNy =
           static_cast<float>(e.button.y) /
-          std::max(1, static_cast<int>(renderer.getScreenHeight()) - 1);
+          std::max(1, orientedPanelHeight() - 1);
       endTouch(logicalNx, logicalNy, SDL_GetTicks());
     }
   }

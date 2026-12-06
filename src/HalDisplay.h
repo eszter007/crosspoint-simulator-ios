@@ -31,6 +31,13 @@ public:
   GrayscaleCapabilities grayscaleCapabilities(
       GrayscaleMode mode = GrayscaleMode::Overlay) const;
   const char* controllerName() const;
+  const char* panelName() const { return nullptr; }
+
+  void setReaderRefresh(bool) {}
+  // The SDL preview already composes all grayscale levels.
+  void setOverlayFullTone(bool) {}
+  bool displayRetainedGrayscaleOverlay(uint16_t, uint16_t, uint16_t, uint16_t,
+                                       bool) { return false; }
 
   // Constructor with pin configuration
   HalDisplay();
@@ -77,15 +84,10 @@ public:
   void refreshDisplay(RefreshMode mode = RefreshMode::FAST_REFRESH,
                       bool turnOffScreen = false);
   void setBusyWaitSliceHook(bool (*)(int8_t, uint8_t)) {}
-  // Panel-side calls with nothing to do on the host.
-  void setReaderRefresh(bool) {}
-  void controllerIdle() {}
-  void setOverlayFullTone(bool) {}
-  const char* panelName() const { return nullptr; }
-  bool displayRetainedGrayscaleOverlay(uint16_t, uint16_t, uint16_t, uint16_t, bool) { return false; }
 
   // Power management
   void deepSleep();
+  void controllerIdle() {}
 
   // Access to frame buffer
   uint8_t *getFrameBuffer() const;

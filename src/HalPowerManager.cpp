@@ -7,7 +7,7 @@ HalPowerManager powerManager;
 
 void HalPowerManager::begin() {}
 void HalPowerManager::startDeepSleep(HalGPIO &gpio,
-                                     bool wakeOnHeldButton) const {
+                                     bool wakeOnHeldButton, bool) const {
   if (wakeOnHeldButton)
     SimulatorLifecycle::rebootAsPowerWake();
   gpio.startDeepSleep();
@@ -21,9 +21,8 @@ bool HalPowerManager::holdWhileUsbPowered(
 #endif
 void HalPowerManager::setPowerSaving(bool enable) {}
 uint16_t HalPowerManager::getBatteryPercentage() const { return 100; }
-
-bool HalPowerManager::readBatteryPercentage(uint16_t& percent) const {
-  percent = 100;
+bool HalPowerManager::readBatteryPercentage(uint16_t &percent) const {
+  percent = getBatteryPercentage();
   return true;
 }
 

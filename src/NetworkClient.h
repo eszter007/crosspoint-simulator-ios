@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "Print.h"
+#include "SimSocketHandle.h"
 #include "WString.h"
 #include "Print.h"
 
@@ -15,7 +16,7 @@ class NetworkClient : public Print {
 public:
   using Print::write;
   NetworkClient() {}
-  explicit NetworkClient(int fd);
+  explicit NetworkClient(SimSocket fd);
   virtual ~NetworkClient() {}
   virtual int connect(const char *host, uint16_t port);
   size_t write(const uint8_t *buf, size_t size) override;

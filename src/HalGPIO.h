@@ -54,6 +54,7 @@ public:
 
   // Start button GPIO and setup SPI for screen and SD card
   void begin();
+  void prepareForDeepSleep() {}
 
   // Clears the per-frame press/release edge latches. Must be called exactly
   // once per frame (before the firmware's loop()), NOT on every update().
@@ -70,8 +71,6 @@ public:
   // Capacitive page strip (eego A4) and deep-sleep pin prep: nothing to emulate.
   bool wasCapacitivePageKeyPressed(uint8_t) const { return false; }
   bool wasCapacitivePageKeyReleased(uint8_t) const { return false; }
-  void prepareForDeepSleep() {}
-  bool coldBootImpliesPowerButton() const { return false; }
   // Live read, independent of the per-frame edge latches. Long background steps
   // (cover thumbnail generation) run without ticking update(), so the latched
   // state is stale there; this lets them notice a press and bail out. Consumes
@@ -106,10 +105,20 @@ public:
   bool injectTouch(float, float, uint16_t = 0) { return false; }
   bool wasTouchLongPress(float &nx, float &ny) const;
   void suppressTouchContact();
+  void discardBufferedTouch() {}
+  uint32_t touchFrameTime() const { return millis(); }
   unsigned long lastTouchHeldMs() const;
   bool wasSwipe(float &nxStart, float &nyStart, float &nxEnd,
                 float &nyEnd) const;
+  bool wasPinch(float &scale) const { (void)scale; return false; }
   bool wasTouchActivity() const;
+  // Serial CMD:TAP hook. Host serial has no input; use the input script's TAP.
+  bool injectTap(float nx, float ny, unsigned long holdMs) {
+    (void)nx;
+    (void)ny;
+    (void)holdMs;
+    return false;
+  }
   void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
   bool consumeSimulatorSleepRequest();
 
@@ -123,6 +132,10 @@ public:
 
   // Check if USB is connected
   bool isUsbConnected() const;
+  bool coldBootImpliesPowerButton() const {
+    return isXteinkDevice() || BoardConfig::isPaperMono() ||
+           BoardConfig::isSticky() || BoardConfig::isMetalioEInk4();
+  }
 
   // Returns true once per edge (plug or unplug) since the last update()
   bool wasUsbStateChanged() const;

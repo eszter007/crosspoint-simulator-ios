@@ -331,7 +331,7 @@ the iOS build above.
 A desktop simulator for [CrossPoint](https://github.com/crosspoint-reader/crosspoint-reader)-based firmware. Compiles the firmware natively and renders the e-ink display in an SDL2 window. No device required. Can be used with forks of Crosspoint but any new methods added to the firmware will need to be stubbed. If your fork diverges from the CrossPoint HAL, see [FORKING.md](FORKING.md).
 
 > [!NOTE]
-> **Platform support:** macOS and Linux/WSL use different native compiler and library flags. Start from `sample-platformio-macos.ini` on macOS, or `sample-platformio-linux-wsl.ini` on Linux/WSL. Native Windows is not supported; use WSL and follow the Linux instructions.
+> **Platform support:** macOS, Linux/WSL and native Windows use different native compiler and library flags. Start from `sample-platformio-macos.ini` on macOS, `sample-platformio-linux-wsl.ini` on Linux/WSL, or `sample-platformio-windows.ini` on native Windows (MSYS2 UCRT64).
 
 > [!WARNING]
 > This has been tested on x86_64 macOS (Intel), ARM64 macOS (Apple Silicon,
@@ -354,7 +354,12 @@ sudo dnf install SDL2-devel openssl-devel
 
 # Linux — Arch
 sudo pacman -S sdl2 openssl
+
+# Windows — MSYS2 (https://www.msys2.org), in the UCRT64 shell
+pacman -S mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2 mingw-w64-ucrt-x86_64-openssl mingw-w64-ucrt-x86_64-pkgconf
 ```
+
+On native Windows, build with `C:\msys64\ucrt64\bin` first in `PATH` (it holds `gcc` and `SDL2.dll`) and with `PYTHONUTF8=1`, so the firmware's Python build scripts write UTF-8. `curl.exe` ships with Windows 10 and later. Clock: the Windows C runtime reads only the simple `TZ` form, a three-letter zone name, an offset and an optional daylight-saving name. Fixed offsets (`MSK-3`, `UTC-3:00`) are exact. Daylight saving always follows the US dates, whatever rule follows (`CET-1CEST,M3.5.0,M10.5.0/3` is an hour off for a few weeks a year), and zone names that are not three letters (`AKST9AKDT,…`, `AEST-10AEDT,…`, `<+03>-3`) give a wrong local time.
 
 ### Integration
 
@@ -362,6 +367,7 @@ Add the simulator to your firmware's platformio.ini as a `lib_dep` and configure
 
 - `sample-platformio-macos.ini`
 - `sample-platformio-linux-wsl.ini`
+- `sample-platformio-windows.ini`
 
 No scripts need to be copied into the firmware repo for the simulator to build. The simulator library automatically patches consumer-side compatibility issues from its own build script when PlatformIO fetches it as a dependency, including the common `GfxRenderer::setOrientation()` hook needed for SDL window resizing.
 
@@ -397,6 +403,10 @@ these flags:
   BOOT/confirm, P to power, and Up/Down to volume; Page Up/Page Down model
   cover Prev/Next. Escape and Left/Right are disabled because this board has no corresponding buttons.
   See [the profile contract and verification](docs/metalio-eink4.md).
+- `-DSIMULATOR_DEVICE_METALIO_EINK4_PLUS` selects the Metalio E-Ink 4 Plus's 4.7" 1216x684
+  EPDiy profile with FT6336U-compatible touch, cover Home-key input, RTC, tilt
+  availability, haptics, and dual-channel PWM warm/cool frontlight state. See
+  [the profile contract and verification](docs/metalio-eink4-plus.md).
 - `-DSIMULATOR_DEVICE_EEGO_A4` selects the EEGO A4's 768x552 UC8279C
   profile, GSLX680-compatible touch, RTC and optional warm/cool I2C frontlight.
   Up/Down and P are its only physical buttons; H models the touch controller's
@@ -416,7 +426,8 @@ profiles plus `simulator_sticky`, `simulator_x3_uc8279`, `simulator_x4_uc8179`,
 `simulator_x4_uc8279`, `simulator_x4_pro_uc8179`, and
 `simulator_x4_pro_uc8279`, the three `simulator_x4_classic` controller
 variants, plus `simulator_papermono`, `simulator_metalio_eink4`,
-`simulator_eego_a4`, `simulator_eego_a4_no_frontlight` and `simulator_picco`. The UC8279
+`simulator_metalio_eink4_plus`, `simulator_eego_a4`,
+`simulator_eego_a4_no_frontlight` and `simulator_picco`. The UC8279
 X4 Pro path mirrors current FreeInk SDK support but remains pending validation on physical UC8279 X4 Pro
 hardware.
 
@@ -536,7 +547,8 @@ tests possible without desktop-control permissions:
   `SWIPE:<x1>,<y1>,<x2>,<y2>[,<duration-milliseconds>]`. Coordinates are in
   displayed logical pixels, so they match UI layouts and screenshots after the
   firmware changes orientation. Normalized coordinates from 0.0 to 1.0 are
-  also accepted for existing scripts.
+  also accepted for existing scripts. A scripted swipe moves the held contact
+  along a straight line over its duration.
 - `CROSSPOINT_SIM_SD` sets the folder used as the SD card (default `./fs_`).
   The firmware reopens the last book at boot, so start each scripted run with
   a fresh folder (or a known `.crosspoint/state.json`) when the script
@@ -544,6 +556,10 @@ tests possible without desktop-control permissions:
 - `CROSSPOINT_SIM_SCREENSHOTS` saves BMP screenshots as
   `<milliseconds>:<path>`, separated by semicolons. Create the destination
   directory before running the simulator.
+- `CROSSPOINT_SIM_WINDOW_SCALE=<0.25-8>` enlarges the window (e.g. `2`) without
+  changing the panel resolution, touch coordinates or screenshots. Default 1.
+- `CROSSPOINT_SIM_WINDOW_POS=<x>,<y>` places the window on the desktop
+  (default: the system picks).
 - `CROSSPOINT_SIM_SCREEN_TEXT=1` prints the text on screen after each display
   refresh, in reading order, as one serial line:
   `[SIM] SCREEN: 100% | SD card | books | / | « Home | Open | Up | Down`.
