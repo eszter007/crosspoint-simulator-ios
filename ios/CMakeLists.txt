@@ -391,6 +391,13 @@ set_property(SOURCE
 target_compile_options(crosspoint_simulator PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:-Wno-narrowing>)
 
+# The firmware states which members and functions need the render lock (src/ThreadSafety.h). Only Clang
+# checks that; GCC, which builds the firmware, ignores it.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  target_compile_options(crosspoint_simulator PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:-Wthread-safety -Werror=thread-safety>)
+endif()
+
 if(SDL2_FROM_SOURCE)
   # SDL2main provides the iOS entry point that stands up UIApplication before
   # calling SDL_main.
