@@ -31,4 +31,7 @@ public:
   static PsramBuffer allocatePsram(size_t bytes);
 
   static HeapStats getPsramHeap();
+  // One host heap: the largest block and free bytes come from it whatever the size asked for.
+  static size_t largestBlockFor(size_t) { return getDefaultHeap().largestBlockBytes; }
+  static size_t freeBytesFor(size_t) { return getDefaultHeap().freeBytes; }
 };

@@ -5,6 +5,15 @@
 
 class HalDisplay {
 public:
+  // The host panel has no VCOM to measure.
+  void refreshVcom() {}
+  // An ideal panel: the four image gray levels evenly spaced.
+  void imageGrayLevels(uint8_t levels[4]) const {
+    levels[0] = 0;
+    levels[1] = 85;
+    levels[2] = 170;
+    levels[3] = 255;
+  }
   using Controller = BoardConfig::DisplayController;
 
   enum class GrayscaleMode : uint8_t { Overlay, Absolute, Direct };
@@ -80,7 +89,7 @@ public:
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   void waitRefreshComplete();
   bool supportsAsyncRefresh() const;
-  void displayWindow(int x, int y, int w, int h);
+  void displayWindow(int x, int y, int w, int h, bool turnOffScreen = false);
   void refreshDisplay(RefreshMode mode = RefreshMode::FAST_REFRESH,
                       bool turnOffScreen = false);
   void setBusyWaitSliceHook(bool (*)(int8_t, uint8_t)) {}
@@ -116,6 +125,13 @@ public:
   void displayGrayBuffer(bool turnOffScreen = false,
                          const unsigned char *lut = nullptr,
                          bool factoryMode = false);
+  // The host refresh is immediate, so the work for the waveform's idle time runs after it.
+  void displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void *ctx),
+                         void *ctx) {
+    displayGrayBuffer(turnOffScreen);
+    if (idleWork)
+      idleWork(ctx);
+  }
 
   // The simulator intentionally advertises strip grayscale support so host
   // builds exercise the same low-memory path as the device firmware, and so

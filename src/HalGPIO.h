@@ -87,6 +87,8 @@ public:
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
   bool rawInputActive();
+  // No touch interrupt on the host: the idle loop wakes on the poll alone.
+  bool consumeTouchEdge() { return false; }
   bool wasCapacitivePagePressed() const;
   bool isCapacitivePagePressed(uint8_t buttonIndex) const;
   bool hasTouch() const;

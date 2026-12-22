@@ -36,6 +36,8 @@ class HalClock {
 
   // Current wall-clock time in the configured timezone.
   bool localTime(struct tm& out) const;
+  // Current UTC time from the clock (upstream CrossPoint).
+  bool utcNow(time_t& out) const;
 
   // True when the system clock has ever been set. On a host it always has been
   // -- there is no unset-RTC state to recover from.
@@ -43,7 +45,7 @@ class HalClock {
   // On device these stash the epoch to SD and seed the clock from it at boot,
   // because the RTC loses time across a power cut. The host clock is already
   // correct, so both are no-ops here.
-  void restoreSystemTime() const;
+  bool restoreSystemTime() const;
   void persistSystemTime() const;
 
   // Epoch shifted into the configured local zone (offset in quarter hours,

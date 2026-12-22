@@ -35,7 +35,6 @@ bool findSince(unsigned long, const std::regex &, std::string *) {
 }
 } // namespace sim_log
 
-void scheduleSimulatorScreenshot(const std::string &) {}
 
 static int homeTaps = 0, homeLongPresses = 0, coverEdges = 0;
 static int buttonEdges[7] = {};

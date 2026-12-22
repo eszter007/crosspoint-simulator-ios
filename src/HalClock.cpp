@@ -166,8 +166,9 @@ bool HalClock::systemTimeValid() {
   return true;
 }
 
-void HalClock::restoreSystemTime() const {
-  // No-op: nothing to restore, the host clock is already right.
+bool HalClock::restoreSystemTime() const {
+  // Nothing to restore, the host clock is already right.
+  return false;
 }
 
 void HalClock::persistSystemTime() const {
@@ -181,4 +182,11 @@ time_t HalClock::localEpoch(uint8_t utcOffsetQuarterHoursBiased) {
   }
   const int offsetQuarterHours = static_cast<int>(utcOffsetQuarterHoursBiased) - 48;
   return std::time(nullptr) + static_cast<time_t>(offsetQuarterHours) * 15 * 60;
+}
+
+bool HalClock::utcNow(time_t &out) const {
+  if (!hasTime())
+    return false;
+  out = std::time(nullptr);
+  return true;
 }

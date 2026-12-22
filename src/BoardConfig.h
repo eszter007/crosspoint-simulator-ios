@@ -248,6 +248,8 @@ struct TouchConfig {
 };
 
 
+constexpr int8_t PIN_UNASSIGNED = -1;
+
 struct BoardProfile {
   Board board;
   const char *name;
@@ -258,6 +260,9 @@ struct BoardProfile {
     int8_t up;
     int8_t down;
     int8_t toggleSwitch = -1;
+    // Simulated boards have no GPIO keys, so these stay unassigned.
+    int8_t back = -1;
+    int8_t power = -1;
   } input;
   ViewableInsets viewableInsets = {};
   // Panel geometry and touch part, as the SDK profile carries them. Every board
@@ -459,6 +464,8 @@ inline bool hasTouch() {
          isEegoA4() || isPicco();
 }
 inline bool hasHomeKey() { return isX4Pro() || isMetalioEInk4() || isEegoA4() || isMetalioEInk4Plus(); }
+// Every simulated board has left and right front keys.
+inline bool hasHorizontalKeys() { return true; }
 inline bool hasPwmFrontlight() { return isX4Pro() || isPaperMono() || isMetalioEInk4Plus(); }
 inline bool hasI2cFrontlight() { return isEegoA4() || isPicco(); }
 

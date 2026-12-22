@@ -568,7 +568,7 @@ void HalDisplay::waitRefreshComplete() {}
 
 bool HalDisplay::supportsAsyncRefresh() const { return false; }
 
-void HalDisplay::displayWindow(int, int, int, int) {
+void HalDisplay::displayWindow(int, int, int, int, bool) {
   refreshDisplay(RefreshMode::FAST_REFRESH, false);
 }
 

@@ -20,7 +20,7 @@ struct SimSemaphoreBase {
 // Use a real recursive mutex for the rendering semaphore.
 struct SimMutex : SimSemaphoreBase {
   SimMutex() : SimSemaphoreBase(SimSemaphoreKind::Mutex) {}
-  std::recursive_mutex mtx;
+  std::recursive_timed_mutex mtx;
   // Track "holder" for xSemaphoreGetMutexHolder compatibility (not thread-safe,
   // good enough for simulator)
   TaskHandle_t holder = nullptr;
@@ -99,7 +99,12 @@ inline bool xSemaphoreTake(SemaphoreHandle_t sem, uint32_t ticksToWait) {
     return true;
   }
   auto *mtx = sim_semaphore_detail::asMutex(sem);
-  mtx->mtx.lock();
+  // Honour the timeout like FreeRTOS: 0 must not wait for a holder on another task.
+  if (ticksToWait == portMAX_DELAY) {
+    mtx->mtx.lock();
+  } else if (!mtx->mtx.try_lock_for(sim_semaphore_detail::ticksToDuration(ticksToWait))) {
+    return false;
+  }
   mtx->holder = xTaskGetCurrentTaskHandle();
   mtx->holdCount++;
   return true;

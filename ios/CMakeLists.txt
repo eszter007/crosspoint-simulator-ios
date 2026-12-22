@@ -190,6 +190,15 @@ list(FILTER FIRMWARE_SOURCES EXCLUDE REGEX ".*/platform/skip_efuse_blk_check\\.c
 # third_party/miniz.c to compile it under the project's config -- so compiling
 # the tree wholesale defines every miniz symbol twice.
 set(FIRMWARE_LIB_SOURCES)
+# Matcha's TrustedTime has clock estimates; upstream CrossPoint's does not. src/TrustedTime.cpp
+# stubs whichever API the firmware declares.
+set(CROSSPOINT_SIM_TRUSTEDTIME_ESTIMATES 0)
+if(EXISTS "${CROSSPOINT_FIRMWARE_ROOT}/lib/TrustedTime/TrustedTime.h")
+  file(READ "${CROSSPOINT_FIRMWARE_ROOT}/lib/TrustedTime/TrustedTime.h" _trusted_time_h)
+  if(_trusted_time_h MATCHES "clockEstimated")
+    set(CROSSPOINT_SIM_TRUSTEDTIME_ESTIMATES 1)
+  endif()
+endif()
 file(GLOB FIRMWARE_LIB_DIRS_ALL LIST_DIRECTORIES true "${CROSSPOINT_FIRMWARE_ROOT}/lib/*")
 foreach(lib_dir ${FIRMWARE_LIB_DIRS_ALL})
   if(NOT IS_DIRECTORY "${lib_dir}")
@@ -330,7 +339,8 @@ if(SIMULATOR_VECTOR_FONTS)
   # so the cover cache and font arenas keep their internal-heap paths.
   target_compile_definitions(crosspoint_simulator PRIVATE
     BOARD_HAS_PSRAM
-    FREEINK_FONT_ENABLE_AUTOHINT=1)
+    FREEINK_FONT_ENABLE_AUTOHINT=1
+    FREEINK_FONT_ENABLE_CFF=1)
   list(APPEND FIRMWARE_INCLUDES
     "${FREEINK_SDK_ROOT}/libs/font/FreeInkFont/third_party/freetype/include"
     "${FREEINK_SDK_ROOT}/libs/font/FreeInkFont/third_party/stb")
@@ -339,6 +349,7 @@ endif()
 target_include_directories(crosspoint_simulator PRIVATE ${FIRMWARE_INCLUDES})
 
 target_compile_definitions(crosspoint_simulator PRIVATE
+  CROSSPOINT_SIM_TRUSTEDTIME_ESTIMATES=${CROSSPOINT_SIM_TRUSTEDTIME_ESTIMATES}
   ${DEVICE_DEFINES}
   SIMULATOR
   # Set by this CMake build only, never by PlatformIO: see src/firmware_link_stubs.cpp.
