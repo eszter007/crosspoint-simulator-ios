@@ -711,8 +711,18 @@ HalDisplay::Controller HalDisplay::getController() const {
   return BoardConfig::ACTIVE.displayController;
 }
 
+namespace {
+// The panel drivers whose grayscaleWhileInverted() is true.
+bool grayscaleWhileInverted() {
+  return BoardConfig::isPicco() || BoardConfig::ACTIVE.board == BoardConfig::Board::PaperMono;
+}
+} // namespace
+
 HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(
     GrayscaleMode mode) const {
+  // FreeInkDisplay::grayscaleCapabilities(): no gray on an inverted page, except the overlay on some panels.
+  if (inverted && (mode != GrayscaleMode::Overlay || !grayscaleWhileInverted()))
+    return {};
   if (mode == GrayscaleMode::Absolute || mode == GrayscaleMode::Direct) {
     return {GrayscaleEncoding::AbsolutePlanes,
             mode == GrayscaleMode::Direct ? GrayscaleBase::Combined : GrayscaleBase::Separate,
