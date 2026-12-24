@@ -1187,14 +1187,15 @@ bool HalGPIO::wasAnyReleased() const {
 }
 
 unsigned long HalGPIO::getHeldTime() const {
-  // Return the longest held time among all currently pressed buttons
+  // The longest hold among the buttons held now or released this frame, as the
+  // device reports it.
   unsigned long now = SDL_GetTicks();
   unsigned long maxHeld = 0;
   const uint8_t *state = SDL_GetKeyboardState(NULL);
   for (int i = 0; i < NUM_BUTTONS; i++) {
     if (buttonAvailable(i) &&
         (state[buttonScancode[i]] || syntheticButtonDown[i] ||
-         coverButtonDown[i]) &&
+         coverButtonDown[i] || releasedThisFrame[i]) &&
         buttonPressTime[i] > 0) {
       unsigned long held = now - buttonPressTime[i];
       if (held > maxHeld)
@@ -1206,7 +1207,9 @@ unsigned long HalGPIO::getHeldTime() const {
 
 unsigned long HalGPIO::getPowerButtonHeldTime() const {
   const uint8_t *state = SDL_GetKeyboardState(NULL);
-  if ((!state[buttonScancode[BTN_POWER]] && !syntheticButtonDown[BTN_POWER]) ||
+  // The release frame still reports the hold: a short click that sleeps needs it.
+  if ((!state[buttonScancode[BTN_POWER]] && !syntheticButtonDown[BTN_POWER] &&
+       !releasedThisFrame[BTN_POWER]) ||
       buttonPressTime[BTN_POWER] == 0)
     return 0;
   return SDL_GetTicks() - buttonPressTime[BTN_POWER];

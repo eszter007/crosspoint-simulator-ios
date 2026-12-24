@@ -88,6 +88,8 @@ public:
                      bool turnOffScreen = false);
   void displayBufferAsync(RefreshMode mode = RefreshMode::FAST_REFRESH);
   void waitRefreshComplete();
+  // EEGO A4 panel calibration; the host has no VCOM to measure, so it reports failure (0).
+  uint8_t calibrateVcom() { return 0; }
   bool supportsAsyncRefresh() const;
   void displayWindow(int x, int y, int w, int h, bool turnOffScreen = false);
   void refreshDisplay(RefreshMode mode = RefreshMode::FAST_REFRESH,

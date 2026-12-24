@@ -53,8 +53,8 @@ message(STATUS "FreeInk SDK: ${FREEINK_SDK_ROOT}")
 # Mirrors the PlatformIO envs in sample-platformio-*.ini. Defaults to the X4 Pro:
 # it is the touch board, and a phone with no keyboard is a poor fit for the
 # button-only devices.
-set(SIMULATOR_DEVICE "x4pro" CACHE STRING "Device to simulate: x4, x3, x4pro, x4classic, sticky, papermono")
-set_property(CACHE SIMULATOR_DEVICE PROPERTY STRINGS x4 x3 x4pro x4classic sticky papermono)
+set(SIMULATOR_DEVICE "x4pro" CACHE STRING "Device to simulate: x4, x3, x4pro, x4classic, sticky, papermono, eego_a4")
+set_property(CACHE SIMULATOR_DEVICE PROPERTY STRINGS x4 x3 x4pro x4classic sticky papermono eego_a4)
 
 set(SIMULATOR_DISPLAY "default" CACHE STRING "Panel controller override: default, uc8179, uc8279")
 set_property(CACHE SIMULATOR_DISPLAY PROPERTY STRINGS default uc8179 uc8279)
@@ -72,8 +72,10 @@ elseif(SIMULATOR_DEVICE STREQUAL "sticky")
   list(APPEND DEVICE_DEFINES SIMULATOR_DEVICE_STICKY FREEINK_DEVICE_STICKY=1)
 elseif(SIMULATOR_DEVICE STREQUAL "papermono")
   list(APPEND DEVICE_DEFINES SIMULATOR_DEVICE_PAPERMONO FREEINK_DEVICE_PAPERMONO=1)
+elseif(SIMULATOR_DEVICE STREQUAL "eego_a4")
+  list(APPEND DEVICE_DEFINES SIMULATOR_DEVICE_EEGO_A4 FREEINK_DEVICE_EEGO_A4=1)
 else()
-  message(FATAL_ERROR "SIMULATOR_DEVICE must be x4, x3, x4pro, sticky or papermono (got '${SIMULATOR_DEVICE}')")
+  message(FATAL_ERROR "SIMULATOR_DEVICE must be x4, x3, x4pro, x4classic, sticky, papermono or eego_a4 (got '${SIMULATOR_DEVICE}')")
 endif()
 
 if(SIMULATOR_DISPLAY STREQUAL "uc8179")

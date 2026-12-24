@@ -63,7 +63,7 @@ target (Signing & Capabilities — CMake cannot generate one), and Run.
 > the firmware *inside* this repo and fails with "No firmware at …".
 
 `-DSIMULATOR_DEVICE=` selects the board, defaulting to `x4pro`. The other values
-are `x4`, `x3`, `x4classic`, `sticky` and `papermono`, matching the
+are `x4`, `x3`, `x4classic`, `sticky`, `papermono` and `eego_a4`, matching the
 PlatformIO envs;
 `-DSIMULATOR_DISPLAY=uc8179|uc8279` overrides the panel controller.
 
