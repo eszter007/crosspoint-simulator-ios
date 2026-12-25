@@ -251,6 +251,15 @@ if(SIMULATOR_VECTOR_FONTS)
   list(APPEND FIRMWARE_SOURCES "${CROSSPOINT_FIRMWARE_ROOT}/lib/EpdFont/TtfEpdFont.cpp")
 endif()
 
+# Plugin apps (Dessen): the RISC-V app runtime, in firmware that has it as a submodule.
+set(DESSEN_DEFINES)
+if(EXISTS "${CROSSPOINT_FIRMWARE_ROOT}/dessen/vm/dessen_vm.c")
+  list(APPEND SDK_SOURCES
+    "${CROSSPOINT_FIRMWARE_ROOT}/dessen/vm/dessen_vm.c"
+    "${CROSSPOINT_FIRMWARE_ROOT}/dessen/freeink/DessenFreeInk.cpp")
+  set(DESSEN_DEFINES CROSSPOINT_DESSEN_APPS=1)
+endif()
+
 # --- third-party Arduino libraries ---------------------------------------------
 # PlatformIO resolves these from lib_deps; CMake fetches them at the same pinned
 # versions. Point CROSSPOINT_THIRDPARTY_DIR at a directory holding ArduinoJson/
@@ -307,6 +316,9 @@ set(FIRMWARE_INCLUDES
   "${ARDUINOJSON_DIR}/src"
   "${ANIMATEDGIF_DIR}/src"
 )
+if(DESSEN_DEFINES)
+  list(APPEND FIRMWARE_INCLUDES "${CROSSPOINT_FIRMWARE_ROOT}/dessen")
+endif()
 # Every directory inside a firmware library that holds a header goes on the
 # include path, not just the library root. PlatformIO's dependency finder does
 # the same at lib_ldf_mode = deep+, and firmware code relies on it: a source in
@@ -353,6 +365,7 @@ target_include_directories(crosspoint_simulator PRIVATE ${FIRMWARE_INCLUDES})
 target_compile_definitions(crosspoint_simulator PRIVATE
   CROSSPOINT_SIM_TRUSTEDTIME_ESTIMATES=${CROSSPOINT_SIM_TRUSTEDTIME_ESTIMATES}
   ${DEVICE_DEFINES}
+  ${DESSEN_DEFINES}
   SIMULATOR
   # Set by this CMake build only, never by PlatformIO: see src/firmware_link_stubs.cpp.
   SIMULATOR_CMAKE_BUILD
