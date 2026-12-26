@@ -513,7 +513,7 @@ void HalDisplay::drawImage(const uint8_t *imageData, uint16_t x, uint16_t y,
     const uint16_t destY = y + row;
     if (destY >= DISPLAY_HEIGHT)
       break;
-    const uint16_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
+    const size_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
     const uint16_t srcOffset = row * imageWidthBytes;
     for (uint16_t col = 0; col < imageWidthBytes; col++) {
       if ((x / 8 + col) >= DISPLAY_WIDTH_BYTES)
@@ -532,7 +532,7 @@ void HalDisplay::drawImageTransparent(const uint8_t *imageData, uint16_t x,
     const uint16_t destY = y + row;
     if (destY >= DISPLAY_HEIGHT)
       break;
-    const uint16_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
+    const size_t destOffset = destY * DISPLAY_WIDTH_BYTES + (x / 8);
     const uint16_t srcOffset = row * imageWidthBytes;
     for (uint16_t col = 0; col < imageWidthBytes; col++) {
       if ((x / 8 + col) >= DISPLAY_WIDTH_BYTES)
@@ -810,6 +810,26 @@ bool HalDisplay::supportsAsyncGrayscaleBase() const {
 }
 bool HalDisplay::combinesGrayscaleBase() const {
   return BoardConfig::isPaperMono();
+}
+
+bool HalDisplay::displayGray16Image(const uint8_t *levels, bool) {
+  if (!levels)
+    return false;
+  {
+    const std::lock_guard<std::mutex> lock(pixelBufMutex);
+    for (int y = 0; y < DISPLAY_HEIGHT; y++) {
+      for (int x = 0; x < DISPLAY_WIDTH; x++) {
+        const uint8_t pair = levels[(y * DISPLAY_WIDTH + x) / 2];
+        const uint8_t level = (x & 1) ? (pair & 0x0F) : (pair >> 4);
+        const uint8_t gray = static_cast<uint8_t>(255 - level * 17);
+        pixelBuf[y * DISPLAY_WIDTH + x] =
+            argbGray(isInverted() ? static_cast<uint8_t>(255 - gray) : gray);
+      }
+    }
+  }
+  snapshotBwBase(getFrameBuffer());
+  pendingPresent.store(true);
+  return true;
 }
 
 uint16_t HalDisplay::getDisplayWidth() const { return DISPLAY_WIDTH; }

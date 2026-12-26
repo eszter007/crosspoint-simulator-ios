@@ -53,8 +53,8 @@ message(STATUS "FreeInk SDK: ${FREEINK_SDK_ROOT}")
 # Mirrors the PlatformIO envs in sample-platformio-*.ini. Defaults to the X4 Pro:
 # it is the touch board, and a phone with no keyboard is a poor fit for the
 # button-only devices.
-set(SIMULATOR_DEVICE "x4pro" CACHE STRING "Device to simulate: x4, x3, x4pro, x4classic, sticky, papermono, eego_a4")
-set_property(CACHE SIMULATOR_DEVICE PROPERTY STRINGS x4 x3 x4pro x4classic sticky papermono eego_a4)
+set(SIMULATOR_DEVICE "x4pro" CACHE STRING "Device to simulate: x4, x3, x4pro, x4classic, sticky, papermono, eego_a4, metalio_eink4_plus")
+set_property(CACHE SIMULATOR_DEVICE PROPERTY STRINGS x4 x3 x4pro x4classic sticky papermono eego_a4 metalio_eink4_plus)
 
 set(SIMULATOR_DISPLAY "default" CACHE STRING "Panel controller override: default, uc8179, uc8279")
 set_property(CACHE SIMULATOR_DISPLAY PROPERTY STRINGS default uc8179 uc8279)
@@ -74,8 +74,10 @@ elseif(SIMULATOR_DEVICE STREQUAL "papermono")
   list(APPEND DEVICE_DEFINES SIMULATOR_DEVICE_PAPERMONO FREEINK_DEVICE_PAPERMONO=1)
 elseif(SIMULATOR_DEVICE STREQUAL "eego_a4")
   list(APPEND DEVICE_DEFINES SIMULATOR_DEVICE_EEGO_A4 FREEINK_DEVICE_EEGO_A4=1)
+elseif(SIMULATOR_DEVICE STREQUAL "metalio_eink4_plus")
+  list(APPEND DEVICE_DEFINES SIMULATOR_DEVICE_METALIO_EINK4_PLUS FREEINK_DEVICE_METALIO_EINK4_PLUS=1)
 else()
-  message(FATAL_ERROR "SIMULATOR_DEVICE must be x4, x3, x4pro, x4classic, sticky, papermono or eego_a4 (got '${SIMULATOR_DEVICE}')")
+  message(FATAL_ERROR "SIMULATOR_DEVICE must be x4, x3, x4pro, x4classic, sticky, papermono, eego_a4 or metalio_eink4_plus (got '${SIMULATOR_DEVICE}')")
 endif()
 
 if(SIMULATOR_DISPLAY STREQUAL "uc8179")
@@ -181,6 +183,7 @@ list(FILTER FIRMWARE_SOURCES EXCLUDE REGEX ".*/network/FirmwareFlasher\\.cpp$")
 list(FILTER FIRMWARE_SOURCES EXCLUDE REGEX ".*/network/OtaBootSwitch\\.cpp$")
 list(FILTER FIRMWARE_SOURCES EXCLUDE REGEX ".*/network/OtaUpdater\\.cpp$")
 list(FILTER FIRMWARE_SOURCES EXCLUDE REGEX ".*/platform/skip_efuse_blk_check\\.c$")
+list(FILTER FIRMWARE_SOURCES EXCLUDE REGEX ".*/platform/S31[A-Za-z]*\\.cpp$")
 
 # Firmware libraries. lib/hal is the on-device HAL the simulator replaces
 # (lib_ignore = hal); PNGdec/JPEGDEC are ignored too, the simulator decoding

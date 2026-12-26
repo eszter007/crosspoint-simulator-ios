@@ -3,6 +3,21 @@
 #include <BoardConfig.h>
 #include <EInkDisplay.h>
 
+// Gray UI and UI scale, as in the firmware's HalDisplay.h: on for the Metalio
+// E-Ink4-Plus. A build can set them for another device to try them there.
+#ifndef CROSSPOINT_GRAY_UI
+#define CROSSPOINT_GRAY_UI FREEINK_DEVICE_METALIO_EINK4_PLUS
+#endif
+#ifndef CROSSPOINT_UI_SCALE
+#define CROSSPOINT_UI_SCALE FREEINK_DEVICE_METALIO_EINK4_PLUS
+#endif
+#ifndef CROSSPOINT_HIRES_UI_ICONS
+#define CROSSPOINT_HIRES_UI_ICONS CROSSPOINT_UI_SCALE
+#endif
+#ifndef CROSSPOINT_GRAY16_TUNING
+#define CROSSPOINT_GRAY16_TUNING 0
+#endif
+
 class HalDisplay {
 public:
   // The host panel has no VCOM to measure.
@@ -65,6 +80,9 @@ public:
   void begin();
   void begin(bool seamless);
 
+  static constexpr float UI_SCALE =
+      CROSSPOINT_UI_SCALE ? BoardConfig::DEFAULT_DEVICE.uiScale : 1.0f;
+
   // Display dimensions
   static constexpr uint16_t DISPLAY_WIDTH = EInkDisplay::DISPLAY_WIDTH;
   static constexpr uint16_t DISPLAY_HEIGHT = EInkDisplay::DISPLAY_HEIGHT;
@@ -123,6 +141,16 @@ public:
   void copyGrayscaleLsbBuffers(const uint8_t *lsbBuffer);
   void copyGrayscaleMsbBuffers(const uint8_t *msbBuffer);
   void cleanupGrayscaleBuffers(const uint8_t *bwBuffer);
+  void setGlassFrame(const uint8_t *) {}
+
+  // 16-level image: 4 bpp, 0 = white .. 15 = black, left pixel in the high nibble.
+  bool supportsGray16Image() const { return CROSSPOINT_GRAY_UI; }
+  bool displayGray16Image(const uint8_t *levels, bool fast);
+  bool displayGray16ImageAsync(const uint8_t *levels, bool fast) {
+    return displayGray16Image(levels, fast);
+  }
+  bool setGray16Levels(const uint8_t (*)[3]) { return true; }
+  bool getGray16Levels(uint8_t (*)[3]) const { return false; }
 
   void displayGrayBuffer(bool turnOffScreen = false,
                          const unsigned char *lut = nullptr,
